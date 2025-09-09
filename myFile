@@ -1,0 +1,223 @@
+package assingment;
+
+public class Item {
+    private String sku;
+    private String name;
+    private double unitPrice;
+    private int qtyOnHand;
+
+    public Item(String sku, String name, double unitPrice, int qtyOnHand) {
+        this.sku = sku;
+        this.name = name;
+        this.unitPrice = unitPrice;
+        this.qtyOnHand = qtyOnHand;
+    }
+
+    public String getSku() { return sku; }
+    public String getName() { return name; }
+    public double getUnitPrice() { return unitPrice; }
+    public int getQtyOnHand() { return qtyOnHand; }
+    public void setQtyOnHand(int qtyOnHand) { this.qtyOnHand = qtyOnHand; }
+
+    public void receive(int qty) {
+        this.qtyOnHand += qty;
+    }
+
+    public boolean reduceStock(int qty) {
+        if (qty <= qtyOnHand) {
+            qtyOnHand -= qty;
+            return true;
+        }
+        return false;
+    }
+
+    public double totalValue() {
+        return unitPrice * qtyOnHand;
+    }
+
+    public double shippingCost(double weight) {
+        return weight * 2.0;
+    }
+
+    public double shippingCost(double weight, double distance, boolean priority) {
+        double cost = weight * 2.0 + distance * 0.5;
+        if (priority) cost *= 1.5;
+        return cost;
+    }
+
+    @Override
+    public String toString() {
+        return sku + " - " + name + " | Price: " + unitPrice + " | Qty: " + qtyOnHand;
+    }
+public class FragileItem extends Item {
+    public FragileItem(String sku, String name, double unitPrice, int qtyOnHand) {
+        super(sku, name, unitPrice, qtyOnHand);
+    }
+
+    @Override
+    public double shippingCost(double weight, double distance, boolean priority) {
+        return super.shippingCost(weight, distance, priority) + 10.0;
+    }
+
+    @Override
+    public String toString() {
+        return "[FRAGILE] " + super.toString();
+    }
+}
+public class PerishableItem extends Item {
+    public PerishableItem(String sku, String name, double unitPrice, int qtyOnHand) {
+        super(sku, name, unitPrice, qtyOnHand);
+    }
+
+    @Override
+    public double shippingCost(double weight, double distance, boolean priority) {
+        return super.shippingCost(weight, distance, priority) + 5.0;
+    }
+
+    @Override
+    public String toString() {
+        return "[PERISHABLE] " + super.toString();
+    }
+}
+import java.util.ArrayList;
+import java.util.List;
+
+public class Warehouse {
+    private String whId;
+    private String location;
+    private int capacity;
+    private List<Item> inventory;
+
+    public Warehouse(String whId, String location, int capacity) {
+        this.whId = whId;
+        this.location = location;
+        this.capacity = capacity;
+        this.inventory = new ArrayList<>();
+    }
+
+    public void receiveItem(Item item) {
+        inventory.add(item);
+        System.out.println("Received: " + item);
+    }
+
+    public boolean pickItem(String sku, int qty) {
+        for (Item i : inventory) {
+            if (i.getSku().equals(sku)) {
+                return i.reduceStock(qty);
+            }
+        }
+        return false;
+    }
+
+    public void printInventory() {
+        System.out.println("\nWarehouse Inventory:");
+        for (Item i : inventory) {
+            System.out.println(i);
+        }
+    }
+
+    public List<Item> getInventory() {
+        return inventory;
+    }
+}
+import java.util.ArrayList;
+import java.util.List;
+
+enum ShipmentStatus { CREATED, IN_TRANSIT, DELIVERED }
+
+public class Shipment {
+    private String shipId;
+    private String destination;
+    private List<Item> items;
+    private ShipmentStatus status;
+    private String carrier;
+
+    public Shipment(String shipId, String destination, String carrier) {
+        this.shipId = shipId;
+        this.destination = destination;
+        this.carrier = carrier;
+        this.status = ShipmentStatus.CREATED;
+        this.items = new ArrayList<>();
+    }
+
+    public void addItem(Item item) {
+        items.add(item);
+    }
+
+    public void dispatch() {
+        if (status == ShipmentStatus.CREATED) {
+            status = ShipmentStatus.IN_TRANSIT;
+        }
+    }
+
+    public void updateStatus(ShipmentStatus newStatus) {
+        this.status = newStatus;
+    }
+
+    public double calculateTotalShippingCost() {
+        double total = 0.0;
+        for (Item i : items) {
+            total += i.shippingCost(5, 100, true);
+        }
+        return total;
+    }
+
+    @Override
+    public String toString() {
+        return "Shipment " + shipId + " to " + destination + " via " + carrier + " | Status: " + status;
+    }
+
+    public List<Item> getItems() {
+        return items;
+    }
+}
+public class LogisticsService {
+    public void processInbound(Warehouse wh, Item item) {
+        wh.receiveItem(item);
+    }
+
+    public void processOutbound(Warehouse wh, Shipment shipment) {
+        for (Item i : shipment.getItems()) {
+            wh.pickItem(i.getSku(), 1);
+        }
+        shipment.dispatch();
+        System.out.println("Shipment dispatched: " + shipment);
+    }
+
+    public void trackShipment(Shipment shipment) {
+        System.out.println("Tracking: " + shipment);
+    }
+
+    public void billing(Shipment shipment) {
+        System.out.println("Shipping cost: " + shipment.calculateTotalShippingCost());
+    }
+}
+public class WarehouseAppMain {
+    public static void main(String[] args) {
+        Warehouse warehouse = new Warehouse("WH1", "Chennai", 100);
+
+        Item laptop = new FragileItem("SKU001", "Laptop", 50000, 10);
+        Item apple = new PerishableItem("SKU002", "Apple", 50, 100);
+
+        LogisticsService service = new LogisticsService();
+        service.processInbound(warehouse, laptop);
+        service.processInbound(warehouse, apple);
+
+        warehouse.printInventory();
+
+        Shipment shipment = new Shipment("SHIP1001", "Bangalore", "DHL");
+        shipment.addItem(laptop);
+        shipment.addItem(apple);
+
+        service.processOutbound(warehouse, shipment);
+        service.trackShipment(shipment);
+
+        shipment.updateStatus(ShipmentStatus.DELIVERED);
+        service.trackShipment(shipment);
+
+        service.billing(shipment);
+
+        warehouse.printInventory();
+    }
+}
+}
